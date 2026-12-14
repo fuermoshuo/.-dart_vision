@@ -67,11 +67,16 @@ DartDetector::DartDetector(const std::string &config_path)
         big_core_radius_     = node["big_core_radius"].as<double>(25.0);
         big_core_ring_min_   = node["big_core_ring_min"].as<double>(0.35);
 
+        const std::string center_method = node["center_method"].as<std::string>("min_enclosing");
+        use_fit_ellipse_center_ = (center_method == "fit_ellipse" || center_method == "ellipse");
+
         MAS_LOG_INFO("dart_detector yaml loaded successfully");
         MAS_LOG_INFO("detector params: hue=[{},{}] sat_low={} val_low={} area=[{:.0f},{:.0f}] "
-                     "big_core_radius={:.1f} big_core_ring_min={:.2f} core_green_ring_min={:.2f}",
+                     "big_core_radius={:.1f} big_core_ring_min={:.2f} core_green_ring_min={:.2f} "
+                     "center_method={}",
                      hue_low_, hue_high_, sat_low_, val_low_, min_area_, max_area_,
-                     big_core_radius_, big_core_ring_min_, core_green_ring_min_);
+                     big_core_radius_, big_core_ring_min_, core_green_ring_min_,
+                     use_fit_ellipse_center_ ? "fit_ellipse" : "min_enclosing");
     }
     catch (const std::exception &e)
     {
@@ -228,7 +233,22 @@ DartTarget DartDetector::detectImpl(const cv::Mat &bgr_img, const std::string &w
                 {
                     best_score = s;
                     out_area   = a;
-                    out_center = cc_img;
+
+                    // 中心估计：外接圆圆心（只由最外层几个点决定）或椭圆拟合中心
+                    // （全部轮廓点最小二乘，对单个毛刺/反光点更稳）。
+                    cv::Point2f   used = cc;
+                    if (use_fit_ellipse_center_ && c.size() >= 5)
+                    {
+                        try
+                        {
+                            used = cv::fitEllipse(c).center;
+                        }
+                        catch (const cv::Exception &)
+                        {
+                            used = cc;   // 退化轮廓：退回外接圆圆心
+                        }
+                    }
+                    out_center = used + cv::Point2f(static_cast<float>(roi.x), static_cast<float>(roi.y));
                     out_radius = cr;
                 }
             }
@@ -413,6 +433,20 @@ void DartDetector::findCoresByGreenRing(std::vector<DartTarget> &out)
         cv::minEnclosingCircle(c, center, radius);
         if (radius < core_min_radius_ || radius > kFallbackMaxCoreRadius) continue;
 
+        // 与主路径一致：可选使用椭圆拟合中心
+        cv::Point2f center_used = center;
+        if (use_fit_ellipse_center_ && c.size() >= 5)
+        {
+            try
+            {
+                center_used = cv::fitEllipse(c).center;
+            }
+            catch (const cv::Exception &)
+            {
+                center_used = center;
+            }
+        }
+
         // 环只需要在核附近计算：每个核都建整幅图的 fill/dilated 太慢
         const int pad = static_cast<int>(std::ceil(radius)) + 2;
         cv::Rect  roi = cv::boundingRect(c);
@@ -447,7 +481,7 @@ void DartDetector::findCoresByGreenRing(std::vector<DartTarget> &out)
         const double per = cv::arcLength(c, true);
 
         DartTarget t;
-        t.center      = center;
+        t.center      = center_used;
         t.radius      = radius;
         t.area        = static_cast<float>(area);
         t.circularity = (per > 1e-6) ? static_cast<float>(4.0 * PI * area / (per * per)) : 0.0f;

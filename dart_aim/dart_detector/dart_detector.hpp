@@ -97,6 +97,11 @@ class DartDetector
     double big_core_radius_     = 25.0; // 半径 >= 该值视为大核
     double big_core_ring_min_   = 0.35; // 大核的绿环占比下限（过曝严重时可降到 0.2）
 
+    // 中心估计方式：false = minEnclosingCircle（最小外接圆，现状）
+    //               true  = fitEllipse 的椭圆中心（最小二乘，用上全部轮廓点，杂点影响小）
+    // 半径/面积/去重逻辑不受影响，只替换灯芯中心。
+    bool use_fit_ellipse_center_ = false;
+
     bool debug_ = false;
 
     // 缓存图像，避免反复申请内存

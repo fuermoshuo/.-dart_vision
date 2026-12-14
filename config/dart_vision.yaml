@@ -30,6 +30,11 @@ dart_vision:
     core_max_sat: 90           # 灯芯最高饱和度：光晕是绿色(S高)，白核 S 低
     core_min_area: 50          # 灯芯最小面积（像素²）
     core_min_radius: 8         # 灯芯最小半径（像素）
+    # 灯芯中心估计方式：
+    #   fit_ellipse   = 最小二乘椭圆拟合中心（默认；用上全部轮廓点，对个别毛刺/反光更稳）
+    #   min_enclosing = 最小外接圆圆心（旧方法；只由最外层几个轮廓点决定）
+    # 半径、面积、去重逻辑不变，只影响输出的中心坐标。
+    center_method: fit_ellipse
     core_green_ring_min: 0.60  # 小核的绿环占比下限（排除普通白灯）
     big_core_radius: 25        # 半径 >= 该值按"大核"处理
     big_core_ring_min: 0.35    # 大核的绿环占比下限；过曝严重、偶发漏检时可尝试 0.20
