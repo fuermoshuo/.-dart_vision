@@ -62,7 +62,7 @@ void saveColorPhoto(const cv::Mat &img)
 // 独立的瞄准调试窗口：显示状态、误差，HOLD 时画品红色锁定框。
 // 手拿相机测试时：把灯转到画面中心附近停住 → 状态变成 HOLD；
 // 然后转动相机，绿色检测框跟着灯走，品红锁定框不动，就说明锁定生效了。
-void showAimHud(const cv::Mat &img, const dart_aim::DartAimResult &r)
+void showAimHud(const cv::Mat &img, const dart_aim::DartAimResult &r, float yaw_offset_deg)
 {
     if (img.empty()) return;
 
@@ -84,9 +84,10 @@ void showAimHud(const cv::Mat &img, const dart_aim::DartAimResult &r)
                                                  : SDL_Color{0, 255, 0, 255};
     texts.push_back(t1);
 
-    char buf[160];
-    std::snprintf(buf, sizeof(buf), "found=%d  yaw=%+.2f deg  center=(%.0f,%.0f)",
-                  r.found ? 1 : 0, r.target_yaw * 57.29578, r.center_x, r.center_y);
+    char buf[192];
+    std::snprintf(buf, sizeof(buf), "found=%d  yaw=%+.2f deg  off=%+.3f deg  center=(%.0f,%.0f)",
+                  r.found ? 1 : 0, r.target_yaw * 57.29578, yaw_offset_deg,
+                  r.center_x, r.center_y);
 
     rm_utils::DisplayText t2;
     t2.content = buf;
@@ -209,7 +210,7 @@ void dart_thread_func(std::shared_ptr<rigtorp::SPSCQueue<CameraFrame>> camera_bu
                     }
                     if (tracker.debug())
                     {
-                        showAimHud(frame.frame, result);
+                        showAimHud(frame.frame, result, tracker.yawOffsetDeg());
                     }
 
                     // 5. 按 s 保存一帧彩色原图到 out/photos

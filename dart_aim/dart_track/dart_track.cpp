@@ -52,12 +52,15 @@ DartTrack::DartTrack(const std::string &aim_config_path, const std::string &came
             default_target_       = static_cast<uint8_t>(std::clamp(node["default_target"].as<int>(0), 0, 2));
             swap_sides_           = node["swap_sides"].as<bool>(false);
             hold_enable_          = node["hold_enable"].as<bool>(true);
+            yaw_offset_deg_       = node["yaw_offset_deg"].as<float>(0.0f);
 
             MAS_LOG_INFO("dart_track yaml loaded successfully");
             MAS_LOG_INFO("track params: default_target={} align_tolerance_deg={:.2f} align_frames={} "
-                         "hold_enable={} detect_hold_ms={} yaw_sign={:.1f} swap_sides={}",
+                         "hold_enable={} detect_hold_ms={} yaw_sign={:.1f} swap_sides={} "
+                         "yaw_offset_deg={:.3f}",
                          static_cast<int>(default_target_), align_tolerance_deg_, align_frames_,
-                         hold_enable_, detect_hold_ms_, yaw_sign_, swap_sides_);
+                         hold_enable_, detect_hold_ms_, yaw_sign_, swap_sides_,
+                         yaw_offset_deg_);
         }
     }
     catch (const std::exception &e)
@@ -248,8 +251,15 @@ DartAimResult DartTrack::updateSelected(const DartTarget &target, uint8_t role) 
 
     const float dx = target.center.x - cx_;
     result.error_x    = dx / std::max(1.0f, image_width_);
-    result.target_yaw = yaw_sign_ * static_cast<float>(std::atan2(static_cast<double>(dx),
-                                                                static_cast<double>(std::max(1.0f, fx_))));
+
+    // 图像坐标系下的目标方位角（正 = 目标在光轴右侧）
+    const double target_angle =
+        std::atan2(static_cast<double>(dx), static_cast<double>(std::max(1.0f, fx_)));
+
+    // 机械零位补偿：发射轴比光轴偏右 δ 时，故意让相机偏左 δ 再锁，
+    // 这样冻结/保持时发射轴才真正指向灯。补偿后锁定点灯心会偏离画面中心。
+    result.target_yaw = yaw_sign_ * static_cast<float>(target_angle - yawOffsetRad());
+
     result.center_x = target.center.x;
     result.center_y = target.center.y;
     result.found    = true;
@@ -288,6 +298,11 @@ DartAimResult DartTrack::updateSelected(const DartTarget &target, uint8_t role) 
     }
 
     return result;
+}
+
+float DartTrack::yawOffsetRad() const noexcept
+{
+    return yaw_offset_deg_ * 3.14159265358979323846f / 180.0f;
 }
 
 bool DartTrack::applyDetectHold(DartAimResult &result, std::chrono::steady_clock::time_point now) noexcept

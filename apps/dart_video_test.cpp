@@ -367,8 +367,9 @@ void draw_overlay(cv::Mat &img, const dart_aim::DartTarget &target, const dart_a
     char line3[256];
     if (yaw_available)
     {
-        std::snprintf(line3, sizeof(line3), "center=(%.1f,%.1f)  error_x=%+.4f  yaw=%+.2fdeg",
-                      aim.center_x, aim.center_y, aim.error_x, aim.target_yaw * 180.0 / kPi);
+        std::snprintf(line3, sizeof(line3), "center=(%.1f,%.1f)  error_x=%+.4f  yaw=%+.2fdeg  off=%+.3fdeg",
+                      aim.center_x, aim.center_y, aim.error_x, aim.target_yaw * 180.0 / kPi,
+                      track.yawOffsetDeg());
     }
     else
     {

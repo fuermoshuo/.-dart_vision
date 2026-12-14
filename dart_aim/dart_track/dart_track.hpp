@@ -92,6 +92,9 @@ class DartTrack
     float imageWidth() const { return image_width_; }
     int   alignFrames() const { return align_frames_; }
 
+    // 机械零位补偿角（度，正 = 发射轴偏画面右侧），用于 HUD 显示
+    float yawOffsetDeg() const noexcept { return yaw_offset_deg_; }
+
     // 离线测试用：按视频分辨率覆盖内参
     void setImageWidth(float width) { image_width_ = width; }
     void setPrincipalPoint(float cx) { cx_ = cx; }
@@ -102,6 +105,9 @@ class DartTrack
   private:
     // 对选中的目标做粗对准/锁定
     DartAimResult updateSelected(const DartTarget &target, uint8_t role) noexcept;
+
+    // 机械零位补偿角（rad，图像坐标系，正 = 发射轴相对光轴偏右）
+    float yawOffsetRad() const noexcept;
 
     // 目标短暂丢失时，用上一次的输出保持 detect_hold_ms_，避免 found 抖动
     bool applyDetectHold(DartAimResult &result, std::chrono::steady_clock::time_point now) noexcept;
@@ -118,6 +124,9 @@ class DartTrack
     float  align_tolerance_deg_ = 0.3f;   // 进入锁定的角度阈值（度）
     int    align_frames_        = 5;      // 连续多少帧在阈值内才锁定
     float  yaw_sign_             = 1.0f;
+    // 机械零位补偿：相机光轴与发射管轴线不平行时，锁定后飞镖会整体偏一边。
+    // 正 = 发射轴相对光轴偏画面右侧（+x）。
+    float  yaw_offset_deg_       = 0.0f;  // 补偿角（度）
     float  role_match_norm_      = 0.15f; // 只剩一个灯时，按上次位置匹配身份的阈值
     double max_lost_ms_          = 500.0; // 丢失超过该时间后清空身份位置记忆
     int    detect_hold_ms_       = 300;   // 选中目标短暂丢失时，继续输出上一次角度的时间
